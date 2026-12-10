@@ -91,7 +91,16 @@ export function LabPage() {
   };
 
   const oneStep = async (id: string): Promise<boolean> => {
-    const r = await apiJson<{ month: number; reported: number; settled: { id: string; rail: string }[]; done: boolean }>(`/api/lab/${id}/step`, { body: {} });
+    type Step = { month: number; reported: number; settled: { id: string; rail: string }[]; done: boolean; pending?: boolean };
+    let r = await apiJson<Step>(`/api/lab/${id}/step`, { body: {} });
+    // The server moves the clock only once Stripe has counted this month's meter events; until then it says `pending`.
+    for (let tries = 0; r.pending && tries < 20; tries++) {
+      setLog((l) => [...l.filter((x) => !x.startsWith("Waiting for Stripe")), `Waiting for Stripe to count month ${r.month + 1}'s ${r.reported} meter events…`]);
+      await new Promise((res) => setTimeout(res, 4000));
+      r = await apiJson<Step>(`/api/lab/${id}/step`, { body: {} });
+    }
+    if (r.pending) throw new Error("Stripe hasn't counted this month's meter events yet. Try the step again in a minute.");
+    setLog((l) => l.filter((x) => !x.startsWith("Waiting for Stripe")));
     const settled = r.settled.map((s) => (s.rail === "card" ? "a retainer invoice by card" : "a retainer invoice in USDT (paid out of band)")).join(", ");
     setLog((l) => [
       ...l,

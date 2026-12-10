@@ -1,4 +1,4 @@
-import { ensureCatalog, planOf, planPrices, reportPayments } from "./billing-catalog.server";
+import { ensureCatalog, findMeter, meteredTotal, planOf, planPrices, reportPayments } from "./billing-catalog.server";
 import {
   LAB,
   LAUNCH_CREDITS,
@@ -257,7 +257,7 @@ export async function labStep(clockId: string) {
     const openPro = await stripe.get<List<Invoice>>("/v1/invoices", { customer: seller.id, status: "open", limit: 12 });
     for (const inv of openPro.data) await payOffSession(inv.id, sellerPm).catch((e) => console.error("[lab] pro invoice", inv.id, (e as Error).message));
   }
-  if (month >= LAB.months) return { month, reported: 0, settled, advancedTo: null, done: true };
+  if (month >= LAB.months) return { month, reported: 0, settled, advancedTo: null, done: true, pending: false };
 
   const count = LAB.payments[month]!;
   try {
@@ -265,11 +265,27 @@ export async function labStep(clockId: string) {
   } catch (e) {
     if (!(e instanceof StripeError && /identifier/i.test(e.message))) throw e;
   }
-  // Meter events are aggregated asynchronously: give Stripe a moment before the clock closes the period.
-  await new Promise((r) => setTimeout(r, 4000));
+  // Meter events are aggregated asynchronously. If the clock closed the period before Stripe counted them, that month's
+  // invoice would bill 0 payments, so the clock only moves once the meter shows this month's total. Otherwise the step
+  // reports `pending` and the caller simply calls it again (the meter event is idempotent by its identifier).
+  const from = addMonths(epoch, month);
+  const until = addMonths(epoch, month + 1);
+  const meter = await findMeter();
+  let counted = false;
+  for (let i = 0; i < 6 && !counted; i++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    try {
+      counted = !meter || (await meteredTotal(meter.id, seller.id, from, until)) >= count;
+    } catch (e) {
+      // Summaries unavailable: fall back to the plain wait rather than block the lab.
+      console.error("[lab] meter summary", (e as Error).message);
+      counted = true;
+    }
+  }
+  if (!counted) return { month, reported: count, settled, advancedTo: null, done: false, pending: true };
   const to = addMonths(epoch, month + 1) + 2 * 3600;
   await stripe.post(`/v1/test_helpers/test_clocks/${clockId}/advance`, { frozen_time: to });
-  return { month, reported: count, settled, advancedTo: to, done: false };
+  return { month, reported: count, settled, advancedTo: to, done: false, pending: false };
 }
 
 export async function deleteLab(clockId: string): Promise<void> {

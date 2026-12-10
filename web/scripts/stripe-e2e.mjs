@@ -53,8 +53,19 @@ async function ready() {
 }
 let s = await ready();
 log(`month 1 preview: ${s.next ? `${s.next.total} ${s.next.currency}` : "none"}`);
+async function step() {
+  // A step waits for Stripe to count the month's meter events before it moves the clock; if they aren't counted yet it
+  // answers `pending` and is simply sent again.
+  for (let tries = 0; ; tries++) {
+    const r = await call("POST", `/api/lab/${lab.lab}/step`, {});
+    if (!r.pending) return r;
+    if (tries >= 20) throw new Error(`month ${r.month + 1}: Stripe never counted the meter events`);
+    log(`month ${r.month + 1}: waiting for Stripe to count ${r.reported} meter events…`);
+    await sleep(5000);
+  }
+}
 for (let i = 0; i < 14; i++) {
-  const r = await call("POST", `/api/lab/${lab.lab}/step`, {});
+  const r = await step();
   log(`step: month ${r.month + 1}, metered ${r.reported}, settled ${r.settled.map((x) => x.rail).join("/") || "-"}${r.done ? " (done)" : ""}`);
   s = await ready();
   if (r.done) break;

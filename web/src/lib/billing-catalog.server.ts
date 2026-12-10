@@ -19,7 +19,7 @@ export type StripePrice = {
 export type Meter = { id: string; event_name: string; status: string };
 export type Catalog = { meter: Meter; prices: Partial<Record<keyof typeof LOOKUP, StripePrice>> };
 
-async function findMeter(): Promise<Meter | null> {
+export async function findMeter(): Promise<Meter | null> {
   const list = await stripe.get<List<Meter>>("/v1/billing/meters", { limit: 100 });
   return list.data.find((m) => m.event_name === METER_EVENT && m.status === "active") ?? null;
 }
@@ -123,4 +123,18 @@ export async function reportPayments(customerId: string, count: number, identifi
     identifier,
     timestamp,
   });
+}
+
+/**
+ * How much of a customer's usage Stripe has aggregated on the meter in [start, end) (unix seconds, minute-aligned).
+ * Meter events are processed asynchronously, so a just-sent event can take a few seconds (sometimes longer) to count.
+ */
+export async function meteredTotal(meterId: string, customerId: string, start: number, end: number): Promise<number> {
+  const list = await stripe.get<List<{ aggregated_value: number }>>(`/v1/billing/meters/${meterId}/event_summaries`, {
+    customer: customerId,
+    start_time: start - (start % 60),
+    end_time: end - (end % 60),
+    limit: 10,
+  });
+  return list.data.reduce((sum, s) => sum + Number(s.aggregated_value || 0), 0);
 }

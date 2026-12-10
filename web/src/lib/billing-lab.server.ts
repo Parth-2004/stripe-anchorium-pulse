@@ -54,6 +54,14 @@ async function attachCard(customer: string, card: string): Promise<string> {
   return pm.id;
 }
 
+type PaidInvoice = { id: string; status: string; payment_intent?: { status: string; last_payment_error?: { message?: string } | null } | string | null };
+
+/** Charges a card invoice off-session (merchant-initiated), as Stripe does on renewals. Throws with Stripe's reason. */
+async function payOffSession(invoice: string, pm: string): Promise<void> {
+  const inv = await stripe.post<PaidInvoice>(`/v1/invoices/${invoice}/pay`, { payment_method: pm, off_session: true });
+  if (inv.status !== "paid") throw new Error(`Stripe left invoice ${invoice} ${inv.status} after an off-session charge.`);
+}
+
 /** Starts a lab: about 14 Stripe calls. Old labs beyond the newest 8 are deleted (with everything on their clocks). */
 export async function startLab() {
   const { catalog, created } = await ensureCatalog();
@@ -85,7 +93,13 @@ export async function startLab() {
     default_payment_method: sellerPm,
     description: "Anchorium Pulse Pro (Billing Lab)",
     metadata: { ...meta, pulse_plan: s.plan },
+    // Stripe India asks for 3D Secure on a customer-present charge from a card issued abroad, and nobody is at the
+    // keyboard in the lab. So the first invoice is left open here and paid off-session right below, the way every
+    // renewal is charged (the card stands in for one Lena saved through Pulse Pro Checkout, where 3DS runs for real).
+    payment_behavior: "default_incomplete",
   });
+  const first = await stripe.get<{ latest_invoice: string | null }>(`/v1/subscriptions/${sub.id}`);
+  if (first.latest_invoice) await payOffSession(first.latest_invoice, sellerPm);
   const grant = await stripe.post<{ id: string }>("/v1/billing/credit_grants", {
     customer: seller.id,
     name: "Pulse launch credits (20 payments)",
@@ -237,6 +251,12 @@ export async function labStep(clockId: string) {
   const sched = await stripe.get<List<{ id: string; metadata: Record<string, string> }>>("/v1/subscription_schedules", { customer: client.id, limit: 1 });
   const cardPm = sched.data[0]?.metadata.pulse_card ?? client.invoice_settings.default_payment_method;
   const settled = await settleRetainer(client, epoch, cardPm);
+  // A renewal Stripe couldn't charge on its own (for example a bank asking for 3DS) is retried off-session here.
+  const sellerPm = seller.invoice_settings.default_payment_method;
+  if (sellerPm) {
+    const openPro = await stripe.get<List<Invoice>>("/v1/invoices", { customer: seller.id, status: "open", limit: 12 });
+    for (const inv of openPro.data) await payOffSession(inv.id, sellerPm).catch((e) => console.error("[lab] pro invoice", inv.id, (e as Error).message));
+  }
   if (month >= LAB.months) return { month, reported: 0, settled, advancedTo: null, done: true };
 
   const count = LAB.payments[month]!;

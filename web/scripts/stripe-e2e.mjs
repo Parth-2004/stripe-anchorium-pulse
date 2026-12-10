@@ -10,8 +10,18 @@ const base = (process.argv[2] ?? "http://localhost:8787").replace(/\/$/, "");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(method, path, body) {
   const res = await fetch(`${base}${path}`, { method, headers: body ? { "content-type": "application/json", origin: base } : { origin: base }, body: body ? JSON.stringify(body) : undefined });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.ok === false) throw new Error(`${method} ${path} → ${res.status} ${json.error ?? ""}`);
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    /* not JSON: an edge error page or a cut-off body */
+  }
+  if (!res.ok || !json || json.ok === false) {
+    const err = new Error(`${method} ${path} → ${res.status} ${json?.error ?? text.slice(0, 200).replace(/\s+/g, " ")}`);
+    err.retryable = !json || res.status >= 500 || res.status === 429;
+    throw err;
+  }
   return json;
 }
 const t0 = Date.now();
@@ -24,13 +34,22 @@ log(`catalog: meter ${cat.catalog.meter.id}; created ${cat.created.length} objec
 const lab = await call("POST", "/api/lab", {});
 log(`lab ${lab.lab}: ${lab.objects.map((o) => o.id).join(", ")}`);
 
+// Stripe advances a test clock in the background; a month with renewals can take several minutes.
 async function ready() {
-  for (let i = 0; i < 120; i++) {
-    const s = await call("GET", `/api/lab/${lab.lab}`);
-    if (s.clock.status === "ready") return s;
-    await sleep(2500);
+  const until = Date.now() + 20 * 60_000;
+  let misses = 0;
+  while (Date.now() < until) {
+    try {
+      const s = await call("GET", `/api/lab/${lab.lab}`);
+      misses = 0;
+      if (s.clock?.status === "ready") return s;
+    } catch (e) {
+      if (!e.retryable || ++misses > 5) throw e;
+      log(`poll retry: ${e.message}`);
+    }
+    await sleep(5000);
   }
-  throw new Error("clock never became ready");
+  throw new Error("clock never became ready (20 min)");
 }
 let s = await ready();
 log(`month 1 preview: ${s.next ? `${s.next.total} ${s.next.currency}` : "none"}`);

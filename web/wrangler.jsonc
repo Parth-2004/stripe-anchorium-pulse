@@ -17,7 +17,7 @@
     "run_worker_first": ["/api/*", "/pay/*", "/split/*", "/escrow/*", "/order/*", "/l/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "stripe-anchorium-pulse", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "stripe-anchorium-pulse", "database_id": "c998c6f5-c58c-418f-8f75-34e20612d1e9", "migrations_dir": "migrations" }
   ],
   // Workers Rate Limiting (free): per IP-hash + route, counted at the edge. period must be 10 or 60 seconds.
   "ratelimits": [

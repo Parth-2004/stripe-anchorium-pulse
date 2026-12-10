@@ -1,4 +1,14 @@
-# Anchorium Pulse
+# Anchorium Pulse (Stripe edition)
+
+**Pay any .ai name by card or crypto, from anywhere.** Instant payments, escrow, split bills and payment links between
+verified Agent IDs on BNB Smart Chain, plus Stripe as the fiat side and the ledger: clients abroad pay by card in their
+own currency or in USDT/BNB, sellers send Stripe invoices, quotes and retainers payable either way, and Pulse bills its
+sellers with Stripe Billing (meters, credit grants, invoice previews, Subscription Schedules, test clocks).
+
+**Stripe deep-dive, feature map and 5-minute demo script: [docs/STRIPE.md](docs/STRIPE.md).** Try the
+**Billing Lab** at `/lab`: a year of billing fast-forwarded on a Stripe test clock and audited invoice by invoice.
+
+---
 
 **Pay any .ai name in rupees, safely.** Instant payments, escrow that builds a soulbound trust score, split bills and
 payment links between verified Agent IDs on BNB Smart Chain, even for people with no crypto wallet.

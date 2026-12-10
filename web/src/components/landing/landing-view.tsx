@@ -386,6 +386,44 @@ export function LandingView() {
           </div>
         </section>
 
+        {/* ── Stripe: card in, crypto out, one ledger ── */}
+        <section id="stripe" className="scroll-mt-24 border-t border-white/[0.06] py-28">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <p className="text-sm text-mist-400" data-reveal>
+              // Powered by Stripe
+            </p>
+            <h2 className="mt-3 max-w-[18ch] text-[40px] font-semibold leading-[0.95] tracking-[-0.03em] sm:text-[56px]" data-reveal>
+              Card <span className="font-serif font-normal italic text-pulse-300">in</span>, crypto <span className="font-serif font-normal italic text-pulse-300">out</span>, one ledger.
+            </h2>
+            <p className="mt-5 max-w-[60ch] text-[16px] font-light leading-relaxed text-mist-300" data-reveal>
+              Clients anywhere pay your .ai name by card in their own currency, or in USDT and BNB. Every invoice, quote and retainer is a Stripe document: when a crypto
+              payment confirms on-chain, Pulse marks the Stripe invoice paid, so card and crypto end up in the same books.
+            </p>
+            <div className="mt-10 grid gap-3 md:grid-cols-3">
+              {[
+                { t: "Invoices and quotes", b: "Stripe Invoicing and Quotes for clients abroad. Each invoice carries a Pulse crypto link; paying it on-chain marks the invoice paid out of band." },
+                { t: "Retainers", b: "Monthly retainers on Subscription Schedules: a pilot fee, then the full fee, then it ends by itself. Each month payable by card or crypto." },
+                { t: "Pulse Pro", b: "Sellers pay Pulse in their own currency: a monthly fee plus a metered fee per settled payment, with launch credits, usage alerts and the customer portal." },
+              ].map((f, i) => (
+                <article key={f.t} data-reveal style={{ "--d": `${i * 0.12}s` } as CSSProperties} className="liquid-glass rounded-[1.25rem] p-6">
+                  <h3 className="font-serif text-[28px] leading-none text-mist-50">{f.t}</h3>
+                  <p className="mt-3 text-[15px] font-light leading-relaxed text-mist-300">{f.b}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3" data-reveal>
+              <a href="/lab" className="group inline-flex items-center gap-2 text-[15px] font-medium text-pulse-300 hover:text-pulse-200">
+                Watch a year of billing in two minutes (Billing Lab, test clocks)
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </a>
+              <a href="/billing" className="group inline-flex items-center gap-2 text-[15px] font-medium text-mist-100 hover:text-mist-50">
+                Bill a client abroad
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </a>
+            </div>
+          </div>
+        </section>
+
         {/* ── How it works ── */}
         <section id="how" className="scroll-mt-24 border-t border-white/[0.06] py-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -526,7 +564,7 @@ export function LandingView() {
           {[
             { h: "Product", l: [{ t: "Try now", href: TRY_HREF }, { t: "Dashboard", href: "/dashboard" }] },
             { h: "Learn", l: [{ t: "How it works", href: "#how" }, { t: "For agents", href: "#agents" }, { t: "Safety", href: "#safety" }] },
-            { h: "About", l: [{ t: "Privacy", href: "/privacy" }, { t: "Terms", href: "/terms" }, { t: "Source code", href: "https://github.com/Parth-2004/anchorium-pulse" }] },
+            { h: "About", l: [{ t: "Privacy", href: "/privacy" }, { t: "Terms", href: "/terms" }, { t: "Source code", href: "https://github.com/Parth-2004/stripe-anchorium-pulse" }] },
           ].map((c) => (
             <div key={c.h} className="md:col-span-2">
               <p className="text-[13px] text-mist-500">{c.h}</p>

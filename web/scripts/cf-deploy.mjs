@@ -82,5 +82,6 @@ if (dryRun) {
   process.exit(0);
 }
 
-run(`npx wrangler d1 migrations apply anchorium-pulse --remote${cfgFlag}`);
+const dbName = wrangler.d1_databases?.[0]?.database_name ?? "anchorium-pulse";
+run(`npx wrangler d1 migrations apply ${dbName} --remote${cfgFlag}`);
 run(`npx wrangler deploy --var APP_COMMIT:${commit}${cfgFlag}`);

@@ -1,3 +1,4 @@
+import { invoiceForLink, meterSettledPayment, settleInvoiceFromLink } from "./billing-seller.server";
 import { erc20Abi, getAddress, isAddress, parseEventLogs, zeroAddress, type Address, type Hex } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
@@ -143,6 +144,7 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
     guestCheckout,
     card: stripeEnabled(),
     cardMode: stripeMode(),
+    invoice: withExtras && stripeEnabled() ? await invoiceForLink(l.id).catch(() => null) : null,
   };
 }
 
@@ -242,7 +244,13 @@ export async function recordLinkPayment(cfg: AppConfig, id: string, raw: Record<
     .prepare("INSERT OR IGNORE INTO link_payments (tx_hash, link_id, payer, at) VALUES (?1, ?2, ?3, ?4)")
     .bind(txHash.toLowerCase(), id, payer.toLowerCase(), Date.now())
     .run();
-  if (ins.meta.changes) await db().prepare("UPDATE pay_links SET paid_count = paid_count + 1 WHERE id = ?1").bind(id).run();
+  if (ins.meta.changes) {
+    await db().prepare("UPDATE pay_links SET paid_count = paid_count + 1 WHERE id = ?1").bind(id).run();
+    // Stripe Billing: meter the settled payment for the seller's Pulse Pro plan, and if this link pays a Stripe
+    // invoice, mark that invoice paid out of band with the transaction noted on it.
+    await meterSettledPayment(id, txHash.toLowerCase());
+    await settleInvoiceFromLink(id, txHash.toLowerCase());
+  }
   return getLink(cfg, id);
 }
 

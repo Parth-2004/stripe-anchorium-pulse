@@ -54,6 +54,25 @@ function CardTab({ link }: { link: LinkView }) {
     onSuccess: (r) => window.location.assign(r.url),
     onError: (e) => toast({ kind: "error", title: "Couldn't start the card payment", body: (e as Error).message }),
   });
+  if (link.invoice)
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-mist-300">
+          This link pays Stripe invoice <span className="text-mist-50">{link.invoice.number ?? link.invoice.id}</span>. Pay it by card, Apple Pay or Google Pay on Stripe&apos;s invoice
+          page, or in crypto with the Wallet tab: either way the invoice is marked paid.
+        </p>
+        {link.invoice.status === "paid" ? (
+          <Pill tone="pulse">✓ Invoice paid</Pill>
+        ) : link.invoice.hostedUrl ? (
+          <>
+            {link.cardMode === "test" ? <TestCardHint /> : null}
+            <a href={link.invoice.hostedUrl} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-pulse-400 px-5 text-[15px] font-medium text-ink-950 hover:bg-pulse-300">
+              <CreditCard className="size-5" aria-hidden /> Pay {fiatText(link.fiat, link.amountMinor)} by card
+            </a>
+          </>
+        ) : null}
+      </div>
+    );
   return (
     <div className="space-y-4">
       <p className="text-sm text-mist-300">

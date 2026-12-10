@@ -26,7 +26,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           <Link href="/terms" className="hover:text-mist-50">
             Terms
           </Link>
-          <a href="https://github.com/Parth-2004/anchorium-pulse" className="hover:text-mist-50">
+          <a href="https://github.com/Parth-2004/stripe-anchorium-pulse" className="hover:text-mist-50">
             Source code
           </a>
         </footer>

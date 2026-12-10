@@ -112,6 +112,8 @@ export type LinkView = {
   card: boolean;
   /** "test" while the deployment uses Stripe test keys: the page shows the 4242 test card. */
   cardMode: "test" | "live" | null;
+  /** Set when the link pays a seller's Stripe invoice: the client can also pay it by card on Stripe's invoice page. */
+  invoice?: { id: string; number: string | null; hostedUrl: string | null; status: string } | null;
 };
 
 /** A paid card payment of a link, as GET /api/links/:id/card-payments returns it. No names, only the country. */

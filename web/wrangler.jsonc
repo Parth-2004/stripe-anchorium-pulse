@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Anchorium Pulse on Workers FREE: static pages (Next.js export in out/) + a small API Worker (worker/index.ts).
   // Static files are served by Workers Static Assets without running the Worker (0 CPU). See docs/DEPLOY.md.
-  "name": "anchorium-pulse",
+  "name": "stripe-anchorium-pulse",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
@@ -17,26 +17,26 @@
     "run_worker_first": ["/api/*", "/pay/*", "/split/*", "/escrow/*", "/order/*", "/l/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "anchorium-pulse", "database_id": "f55bd510-8cd5-4542-b468-8e7f746776ac", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "stripe-anchorium-pulse", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
   ],
   // Workers Rate Limiting (free): per IP-hash + route, counted at the edge. period must be 10 or 60 seconds.
   "ratelimits": [
-    { "name": "RL_READ", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
-    { "name": "RL_WRITE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
-    { "name": "RL_STRICT", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
+    { "name": "RL_READ", "namespace_id": "2001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_WRITE", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_STRICT", "namespace_id": "2003", "simple": { "limit": 5, "period": 60 } }
   ],
   // The event indexer: a few getLogs ranges per minute (lib/indexer.server.ts). Does nothing until the hub is set.
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   // Mainnet-only branches fold at build time, exactly like the Next.js build.
   "define": { "process.env.NEXT_PUBLIC_CHAIN_MODE": "\"mainnet\"" },
-  // BSC mainnet (56) only. Secrets (AUTH_SECRET, AUTH_GOOGLE_ID/SECRET, AUTH_GITHUB_ID/SECRET, TEAM_WALLETS) are set
+  // BSC mainnet (56) only. Secrets (STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET for card payments and Stripe Billing, AUTH_SECRET, AUTH_GOOGLE_ID/SECRET, AUTH_GITHUB_ID/SECRET, TEAM_WALLETS) are set
   // with `wrangler secret put`. The NEXT_PUBLIC_* values are also baked into the static pages at build time:
   // scripts/cf-deploy.mjs builds with exactly these values, so pages and API always agree.
   // Launch: `node scripts/set-hub.mjs contracts/deployments/56.json` fills HUB_ADDRESS + DEPLOY_BLOCK and redeploys.
   "vars": {
     "NEXT_PUBLIC_CHAIN_MODE": "mainnet",
-    "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse.anchorium-pulse-web.workers.dev",
+    "NEXT_PUBLIC_SITE_URL": "https://stripe-anchorium-pulse.anchorium-pulse-web.workers.dev",
     "NEXT_PUBLIC_HUB_ADDRESS": "",
     "NEXT_PUBLIC_DEPLOY_BLOCK": "",
     "NEXT_PUBLIC_USDT_ADDRESS": "0x55d398326f99059fF775485246999027B3197955",

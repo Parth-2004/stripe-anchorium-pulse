@@ -34,7 +34,7 @@ const outfit = localFont({
 const instrument = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument", display: "swap" });
 
 export function generateMetadata(): Metadata {
-  const base = getAppConfig().siteUrl ?? "https://anchorium-pulse.anchorium-pulse-web.workers.dev";
+  const base = getAppConfig().siteUrl ?? "https://stripe-anchorium-pulse.anchorium-pulse-web.workers.dev";
   return {
     metadataBase: new URL(base),
     title: { default: "Anchorium Pulse: pay any verified Agent ID in ₹, $ or €", template: "%s · Anchorium Pulse" },

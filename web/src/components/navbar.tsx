@@ -1,6 +1,6 @@
 "use client";
 
-import { HeartHandshake, LayoutGrid, ShoppingBag, Terminal, UserRound, type LucideIcon } from "lucide-react";
+import { FlaskConical, HeartHandshake, LayoutGrid, Receipt, ShoppingBag, Terminal, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useApp } from "./app-context";
@@ -27,6 +27,8 @@ type NavLink = { href: string; label: string; icon: LucideIcon; match: string[] 
 const LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutGrid, match: ["/dashboard"] },
   { href: "/orders", label: "Orders", icon: ShoppingBag, match: ["/orders", "/order", "/l"] },
+  { href: "/billing", label: "Billing", icon: Receipt, match: ["/billing"] },
+  { href: "/lab", label: "Billing Lab", icon: FlaskConical, match: ["/lab"] },
   { href: "/sponsor", label: "Sponsor Desk", icon: HeartHandshake, match: ["/sponsor"] },
   { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
 ];
@@ -103,7 +105,7 @@ export function MobileTabBar() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-ink-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <div className="mx-auto flex max-w-lg">
-        {LINKS.map(({ href, label, icon: Icon, match }) => {
+        {LINKS.filter((l) => l.href !== "/lab" && l.href !== "/sponsor").map(({ href, label, icon: Icon, match }) => {
           const active = isActive(pathname, match);
           return (
             <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cx(item, active ? "text-mist-50" : "text-mist-500 hover:text-mist-200")}>

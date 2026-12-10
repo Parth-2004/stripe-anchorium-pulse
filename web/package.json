@@ -1,5 +1,5 @@
 {
-  "name": "anchorium-pulse-web",
+  "name": "stripe-anchorium-pulse-web",
   "version": "0.2.0",
   "private": true,
   "description": "Anchorium Pulse web app: static pages (Next.js export) + the API Worker for the AgentPayHub contract, on Cloudflare Workers Free.",
@@ -18,7 +18,9 @@
     "check:bundle": "node scripts/check-prod-bundle.mjs",
     "deploy": "node scripts/cf-deploy.mjs",
     "deploy:dry": "node scripts/cf-deploy.mjs --dry-run",
-    "launch": "node scripts/launch-admin.mjs"
+    "launch": "node scripts/launch-admin.mjs",
+    "stripe:setup": "node scripts/stripe-setup.mjs",
+    "stripe:e2e": "node scripts/stripe-e2e.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",

@@ -3,6 +3,7 @@ import { db } from "@/lib/bindings.server";
 import { bad, json, rateLimit, tooMany } from "@/lib/guard.server";
 import { LINK_ID_RE } from "@/lib/shop-shared";
 import { cardSessionStatus, createCardCheckout, handleStripeEvent, stripeEnabled, verifyStripeSignature } from "@/lib/stripe.server";
+import { completeProCheckout, meterInvoicePaid, meterSettledPayment } from "@/lib/billing-seller.server";
 import type { Env } from "../env";
 
 /** Card payments on payment links through Stripe Checkout, and the Stripe webhook. Logic in lib/stripe.server.ts. */
@@ -38,7 +39,9 @@ stripe.post("/api/stripe/webhook", async (c) => {
   const raw = await c.req.text();
   if (!(await verifyStripeSignature(raw, c.req.header("stripe-signature") ?? null, secret))) return bad("Bad signature", 400);
   try {
-    await handleStripeEvent(JSON.parse(raw));
+    const event = JSON.parse(raw);
+    await handleStripeEvent(event);
+    await billingEvent(event);
   } catch (error) {
     console.error("[api/stripe-webhook]", (error as Error).message);
     return bad("Retry later", 500); // Stripe retries non-2xx with backoff
@@ -67,3 +70,21 @@ stripe.get("/api/stripe/session/:id", async (c) => {
   if (!s) return bad("Unknown card payment.", 404);
   return json({ ok: true, session: s });
 });
+
+/**
+ * The Billing side of the same webhook (all handlers are idempotent, so Stripe's retries are safe):
+ *   - a card payment of a payment link → one settled payment on the seller's Pulse Pro meter,
+ *   - a Pulse Pro Checkout → link the subscription to the seller's account and grant launch credits,
+ *   - a seller's client paid an invoice by card → meter it.
+ */
+type BillingEvt = { type: string; data: { object: Record<string, unknown> } };
+async function billingEvent(event: BillingEvt): Promise<void> {
+  const o = event.data?.object ?? {};
+  const meta = (o.metadata ?? {}) as Record<string, string>;
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+    if (meta.link_id && (o.payment_status === "paid" || event.type === "checkout.session.async_payment_succeeded")) await meterSettledPayment(meta.link_id, String(o.id));
+    if (meta.pulse_owner) await completeProCheckout(o as never);
+  } else if (event.type === "invoice.paid") {
+    await meterInvoicePaid(o as never);
+  }
+}

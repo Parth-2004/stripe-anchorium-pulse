@@ -29,7 +29,7 @@ import {
   type StreetConfig,
   type StreetOrderView,
 } from "@/lib/street-client";
-import { checkoutOf, ClaimableCard, Countdown, NeedsContract, StreetStatusPill, TxLink, useStreetTx, WalletMatch } from "./common";
+import { checkoutOf, ClaimableCard, Countdown, NeedsContract, OldContractNote, StreetStatusPill, TxLink, useStreetTx, WalletMatch } from "./common";
 
 const inr = (paise: number) => inrText(BigInt(paise));
 
@@ -124,6 +124,7 @@ function HelperJob({ order, config, wallet }: { order: StreetOrderView; config: 
         </p>
         <StreetStatusPill status={order.status} />
       </div>
+      <OldContractNote order={order} config={config} />
       {order.status === "ACCEPTED" && checkout && id !== null ? (
         <div className="space-y-3">
           <Countdown label="Pay the shop within" deadline={order.upiDeadline} now={now} done="The 15-minute window passed: the traveler can reopen the order (10% of your bond goes to them)." />

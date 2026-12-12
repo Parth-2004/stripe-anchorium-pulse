@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, HandCoins, ScanLine, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getAddress, zeroAddress, type Address } from "viem";
+import { getAddress, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
 import { useApp } from "@/components/app-context";
 import type { PaymentSummary } from "@/components/auth-gate-modal";
@@ -28,7 +28,7 @@ import {
   type StreetOrderView,
   type StreetQuote,
 } from "@/lib/street-client";
-import { ClaimableCard, Countdown, NeedsContract, StreetStatusPill, TxLink, useStreetTx, WalletMatch } from "./common";
+import { checkoutOf, ClaimableCard, Countdown, NeedsContract, OldContractNote, StreetStatusPill, TxLink, useStreetTx, WalletMatch } from "./common";
 import { QrScanner, ScanButton } from "./qr-scanner";
 
 const inr = (paise: number) => inrText(BigInt(paise));
@@ -290,7 +290,8 @@ function TravelerOrder({ order, config, walletAddress, onLock, locking, lockLabe
   const now = useNow(1000);
   const origin = useOrigin();
   const tx = useStreetTx();
-  const checkout = order.checkout ? (getAddress(order.checkout) as Address) : null;
+  // A draft locks in the configured contract (a re-quote rebuilds its lock); a locked order acts on its own contract.
+  const checkout = order.status === "DRAFT" ? checkoutOf(config) : checkoutOf(config, order.checkout);
   const id = order.onchainId ? BigInt(order.onchainId) : null;
   const act = (steps: ReturnType<typeof streetCalls.confirm>, settle = false) =>
     void tx.runAndReport(steps, (hash) => (settle ? streetApi.verifySettlement(order.id, hash) : streetApi.sync(order.id, hash)));
@@ -313,6 +314,7 @@ function TravelerOrder({ order, config, walletAddress, onLock, locking, lockLabe
         <StreetStatusPill status={order.status} />
       </div>
       {order.status !== "DRAFT" && order.status !== "EXPIRED" ? <Steps status={order.status} /> : null}
+      <OldContractNote order={order} config={config} />
 
       {order.status === "DRAFT" ? (
         <div className="space-y-3">

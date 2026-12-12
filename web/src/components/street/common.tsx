@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { getAddress, zeroAddress, type Address, type Hex } from "viem";
+import { getAddress, isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { useConnection } from "wagmi";
 import { useApp } from "@/components/app-context";
 import type { PaymentSummary } from "@/components/auth-gate-modal";
@@ -125,9 +125,20 @@ export function useStreetTx() {
   return { ...tx, busy, label, runAndReport };
 }
 
-export function checkoutOf(cfg: StreetConfig | undefined, fallback?: string | null): Address | null {
-  const a = fallback || cfg?.contract;
-  return a ? getAddress(a) : null;
+/**
+ * The PulseCheckout to send a transaction to. With an order: only the contract it was locked in, and only while that is
+ * the configured one (a redeployed contract numbers orders afresh, and the API refuses the old ones).
+ */
+export function checkoutOf(cfg: StreetConfig | undefined, orderCheckout?: string | null): Address | null {
+  const live = cfg?.contract && isAddress(cfg.contract, { strict: false }) ? getAddress(cfg.contract) : null;
+  if (orderCheckout === undefined) return live;
+  return live && orderCheckout && orderCheckout.toLowerCase() === live.toLowerCase() ? live : null;
+}
+
+/** For an order locked in an earlier PulseCheckout than the configured one. */
+export function OldContractNote({ order, config }: { order: { checkout: string | null; onchainId: string | null }; config: StreetConfig | undefined }) {
+  if (!order.onchainId || !order.checkout || !config?.contract || order.checkout.toLowerCase() === config.contract.toLowerCase()) return null;
+  return <p className="text-xs text-mist-500">This order was locked in an earlier PulseCheckout contract, so it can&apos;t be changed from here.</p>;
 }
 
 /** Payouts PulseCheckout couldn't push (pull payments): shown with a Claim button whenever there's something to claim. */

@@ -11,6 +11,7 @@ import { upi } from "./routes/upi";
 import { shop } from "./routes/shop";
 import { stripe } from "./routes/stripe";
 import { billing } from "./routes/billing";
+import { instantCard } from "./routes/instant-card";
 
 /**
  * The Anchorium Pulse Worker (Workers Free plan).
@@ -74,6 +75,7 @@ app.route("/", upi);
 app.route("/", shop);
 app.route("/", stripe);
 app.route("/", billing);
+app.route("/", instantCard);
 
 app.all("/api/*", () => json({ ok: false, error: "Not found" }, 404));
 

@@ -19,7 +19,7 @@ import { useToast } from "./toast";
 import { Button, Field, inputClass } from "./ui";
 import { SwitchChainButton } from "./wallet-button";
 
-type Target =
+export type Target =
   | { status: "empty" }
   | { status: "loading" }
   | { status: "invalid"; message: string }
@@ -32,7 +32,7 @@ const isDelegatedEoa = (code: Hex | undefined) => !!code && code.toLowerCase().s
  * Resolves what a direct transfer may be sent to: any wallet address, or an opted-in ".ai" name (through the hub).
  * Contracts are refused (coins sent to most contracts are lost), and so are the hub and the coin contracts themselves.
  */
-function useDirectTarget(input: string): Target {
+export function useDirectTarget(input: string): Target {
   const { cfg, publicClient } = useApp();
   const { address: me } = useMe();
   const raw = input.trim().replace(/^@/, "");

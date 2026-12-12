@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, LoaderCircle, Wallet, Zap } from "lucide-react";
+import { BadgeCheck, CreditCard, LoaderCircle, Wallet, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { COINS, COIN_META, type Coin } from "@/lib/coins";
 import { FIAT_META, formatUsd, sanitizeAmountInput, type Fiat } from "@/lib/fiat";
@@ -42,20 +42,26 @@ export function QuoteReadyBadge() {
   return <Pill tone="amber">Quote Ready (Enable on Hub)</Pill>;
 }
 
+/** The optional Card (Stripe) tile beside the coins (Instant Pay only). While it is active no coin is selected. */
+export type CardTile = { active: boolean; onSelect: () => void; testMode: boolean };
+
 /**
  * The settlement coins on this chain as a selector grid (mainnet: BNB and USDT), with the selected coin's name, live
- * price and hub status underneath. Coins the hub hasn't allowlisted carry an amber dot.
+ * price and hub status underneath. Coins the hub hasn't allowlisted carry an amber dot. With `card`, a Card (Stripe)
+ * tile joins the same radio group.
  */
 export function CoinPicker({
   value,
   onChange,
   label = "Settlement coin",
   className,
+  card,
 }: {
   value: Coin;
   onChange: (coin: Coin) => void;
   label?: string;
   className?: string;
+  card?: CardTile;
 }) {
   const { cfg } = useApp();
   const coins = useCoins();
@@ -71,7 +77,7 @@ export function CoinPicker({
         {offered.map((coin) => {
           const meta = COIN_META[coin];
           const st = status.get(coin);
-          const active = coin === value;
+          const active = !card?.active && coin === value;
           const off = st?.allowed === false || (!!st && !st.address);
           return (
             <button
@@ -99,7 +105,31 @@ export function CoinPicker({
             </button>
           );
         })}
+        {card ? (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={card.active}
+            data-coin="CARD"
+            onClick={card.onSelect}
+            title="Card · Stripe Checkout"
+            className={cx(
+              "relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl border text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/60",
+              card.active ? "border-pulse-400/60 bg-pulse-400/[0.07] text-mist-50" : "border-white/[0.08] bg-ink-950 text-mist-300 hover:border-white/20 hover:text-mist-50",
+            )}
+          >
+            <CreditCard className={cx("size-3.5", card.active ? "text-pulse-300" : "text-mist-400")} strokeWidth={1.75} aria-hidden />
+            <span className="leading-none">Card</span>
+          </button>
+        ) : null}
       </div>
+      {card?.active ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400" data-testid="coin-caption">
+          <span className="text-mist-200">Card · Stripe Checkout</span>
+          <span>· Visa, Mastercard, Apple Pay, Google Pay</span>
+          {card.testMode ? <Pill tone="amber">Test mode</Pill> : null}
+        </div>
+      ) : (
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400" data-testid="coin-caption">
         <span className="text-mist-200">{COIN_META[value].name}</span>
         {selected?.fallback && !COIN_META[value].stable ? (
@@ -109,17 +139,29 @@ export function CoinPicker({
         ) : null}
         {notEnabled || notDeployed ? <QuoteReadyBadge /> : null}
       </div>
+      )}
     </div>
   );
 }
 
-/** Fiat label + settlement coin for the New Payment composer. */
-export function FiatAssetBar() {
+/**
+ * Fiat label + settlement coin for the New Payment composer. With `card` (Instant Pay only, when Stripe is on) a
+ * Card tile sits beside the coins; picking a coin switches back to the on-chain rail.
+ */
+export function FiatAssetBar({ card }: { card?: { active: boolean; set: (on: boolean) => void; testMode: boolean } }) {
   const { asset, setAsset } = usePrefs();
   return (
     <div className="space-y-2">
       <FiatSegmented />
-      <CoinPicker value={asset} onChange={setAsset} label="Pay with" />
+      <CoinPicker
+        value={asset}
+        onChange={(coin) => {
+          setAsset(coin);
+          card?.set(false);
+        }}
+        label="Pay with"
+        card={card ? { active: card.active, onSelect: () => card.set(true), testMode: card.testMode } : undefined}
+      />
     </div>
   );
 }

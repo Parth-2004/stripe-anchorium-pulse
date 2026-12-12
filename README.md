@@ -91,6 +91,8 @@ flowchart LR
 | What it does | Stripe products | Code |
 |---|---|---|
 | **Card payments on payment links.** One Checkout Session per payment with inline `price_data` (no catalog products needed), required billing address, an "Export of services" description for the India-based account, and Adaptive Pricing so the payer sees their local currency. | Checkout, webhooks | `web/src/lib/stripe-core.ts`, `web/src/lib/stripe.server.ts`, `web/worker/routes/stripe.ts` |
+| **Instant Pay by card.** A Card tile beside BNB and USDT on the dashboard's Instant Pay. The same recipient checks as the crypto rail, server-side currency and minor-unit validation, one Checkout Session per attempt (idempotency key per attempt), metadata `flow: instant_pay` with the recipient and payer wallets and the memo. The webhook marks it paid; the dashboard shows "Waiting for Stripe to confirm…" until then. | Checkout, webhooks | `web/src/lib/instant-card-core.ts`, `web/src/lib/instant-card.server.ts`, `web/worker/routes/instant-card.ts` |
+| **Crypto Instant Pay in the same ledger.** A mined BNB/USDT Instant Pay is verified on-chain and reported to Stripe as a guaranteed off-Stripe payment, with the tx hash as reference and idempotency key. Every number comes from the chain, not the browser. | Payment Records | `web/src/lib/instant-crypto-record.server.ts` |
 | **Webhook as the source of truth.** `Stripe-Signature` is verified (HMAC-SHA256, 5-minute tolerance, constant-time compare). `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed` and `expired` are applied idempotently: a replay can't count twice and a late failure can't undo a payment. `invoice.paid` updates seller invoices. | Webhooks | `web/worker/routes/stripe.ts` |
 | **Invoices to clients abroad, payable by card or crypto.** A Stripe Invoice with a "Pay in crypto" custom field that links a Pulse payment link. A verified on-chain payment calls `/v1/invoices/:id/pay` with `paid_out_of_band`. | Invoicing, hosted invoice page, custom fields, out-of-band payments | `web/src/lib/billing-seller.server.ts` |
 | **Quotes.** A finalized quote with a PDF. When the client accepts, Stripe turns it into an invoice, which Pulse sends with a crypto link. | Quotes, quote PDF | same |
@@ -98,8 +100,8 @@ flowchart LR
 | **Pulse Pro, how Pulse earns.** On-chain payments stay fee-free. Sellers pay a monthly fee plus a metered fee per payment Pulse settles for them (card or on-chain). One price in seven currencies (USD, EUR, GBP, INR, SGD, AED, JPY). New sellers get launch credits worth 20 payments. Plan switches are previewed first; self-service in the customer portal. | Billing subscriptions, Billing Meters and meter events, `currency_options`, credit grants, invoice previews, prorations, customer portal | `web/src/lib/billing-catalog.server.ts`, `web/src/lib/billing-model.ts` |
 | **Billing Lab.** A public page that fast-forwards a year of one seller on a test clock and audits every invoice: Lena (Berlin, Pro in EUR, launch credits, a usage alert at 40 payments) and her client Northwind (Austin, a USD retainer paid by card in odd months and USDT in even months). | Test clocks, meters, credit grants, billing alerts, schedules, invoice previews | `web/src/lib/billing-lab.server.ts`, `/lab` |
 
-**Privacy and safety.** The D1 table `card_payments` keeps the amount, currencies and billing country only: never names,
-emails or card data. Card details only ever go to Stripe's hosted pages. The Stripe client refuses any key that is not a
+**Privacy and safety.** The D1 tables `card_payments` and `instant_card_payments` keep amounts, currencies, wallets, the
+memo and the billing country only: never names, emails or card data. `crypto_payment_records` keeps on-chain facts only. Card details only ever go to Stripe's hosted pages. The Stripe client refuses any key that is not a
 test-mode key (`sk_test_…` or `rk_test_…`).
 
 ## Feature status
@@ -112,7 +114,7 @@ but the contract is not deployed yet, so the app shows "Needs the AgentPayHub co
 | Payment links, card payments (Stripe Checkout), wallet payments to a `0x` address | ✅ Works now |
 | Pulse Pro, clients, invoices, quotes, retainers (Stripe Billing) | ✅ Works now |
 | Billing Lab (Stripe test clocks) | ✅ Works now |
-| Instant Pay to a `0x` address, payment PIN, AI agent CLI, activity feed | ✅ Works now |
+| Instant Pay to a `0x` address (BNB, USDT or card via Stripe Checkout), payment PIN, AI agent CLI, activity feed | ✅ Works now |
 | Smart Escrow and the soulbound trust score | ⏳ Needs AgentPayHub |
 | Split Bill | ⏳ Needs AgentPayHub |
 | Guest checkout ("No wallet") and the Sponsor Desk | ⏳ Needs AgentPayHub |

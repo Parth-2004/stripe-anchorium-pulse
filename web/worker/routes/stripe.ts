@@ -4,6 +4,7 @@ import { bad, json, rateLimit, tooMany } from "@/lib/guard.server";
 import { LINK_ID_RE } from "@/lib/shop-shared";
 import { cardSessionStatus, createCardCheckout, handleStripeEvent, stripeEnabled, verifyStripeSignature } from "@/lib/stripe.server";
 import { completeProCheckout, meterInvoicePaid, meterSettledPayment } from "@/lib/billing-seller.server";
+import { handleInstantCardEvent } from "@/lib/instant-card.server";
 import type { Env } from "../env";
 
 /** Card payments on payment links through Stripe Checkout, and the Stripe webhook. Logic in lib/stripe.server.ts. */
@@ -41,6 +42,7 @@ stripe.post("/api/stripe/webhook", async (c) => {
   try {
     const event = JSON.parse(raw);
     await handleStripeEvent(event);
+    await handleInstantCardEvent(event); // Instant Pay by card; ignores every event without metadata.flow = instant_pay
     await billingEvent(event);
   } catch (error) {
     console.error("[api/stripe-webhook]", (error as Error).message);

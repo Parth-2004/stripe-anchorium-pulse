@@ -1,5 +1,6 @@
 import { decodeErrorResult, parseAbi, type Hex } from "viem";
 import { agentPayHubAbi } from "./abi";
+import { pulseCheckoutAbi } from "./pulse-checkout-abi";
 
 /** OpenZeppelin v5 token errors, bubbled up by SafeERC20 (mock USDT). Mainnet USDT reverts with strings. */
 const tokenErrorsAbi = parseAbi([
@@ -7,7 +8,8 @@ const tokenErrorsAbi = parseAbi([
   "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
 ]);
 
-const decodeAbi = [...agentPayHubAbi, ...tokenErrorsAbi];
+// PulseCheckout (Street Checkout) errors too; errors with the same signature as the hub's decode the same either way.
+const decodeAbi = [...agentPayHubAbi, ...pulseCheckoutAbi.filter((x) => x.type === "error"), ...tokenErrorsAbi];
 
 const MESSAGES: Record<string, string> = {
   NotAgentIdHolder: "This wallet doesn't hold an Agent ID. Every Anchorium Pulse action needs one.",
@@ -39,6 +41,23 @@ const MESSAGES: Record<string, string> = {
   DirectTransferNotAllowed: "Direct transfers to the hub aren't allowed.",
   ERC20InsufficientBalance: "Not enough USDT in this wallet.",
   ERC20InsufficientAllowance: "The USDT approval is too low. Approve the exact amount first.",
+  // PulseCheckout (Street Checkout)
+  WrongStatus: "This street order has already moved on. Refresh to see where it is.",
+  TooEarly: "It's too early for that: the window for this step hasn't ended yet.",
+  TooLate: "Too late: the window for this step has closed.",
+  NotBuyer: "Only the traveler who locked this order can do that.",
+  NotHelper: "Only the helper who accepted this order can do that.",
+  NotRegistered: "Register as a helper first (one transaction, needs an Agent ID).",
+  AlreadyRegistered: "This wallet is already registered as a helper.",
+  SelfAccept: "You can't accept your own order.",
+  LapsedBefore: "You let this order lapse once, so you can't accept it again.",
+  OrderTooLarge: "This order is over the contract's limit per order. Try a smaller amount.",
+  PriceUnavailable: "The live BNB price is unavailable right now. Pay in USDT, or try again shortly.",
+  InvalidFee: "The helper fee can't be more than half the amount.",
+  InvalidCommit: "The shop's UPI commitment is missing.",
+  InvalidUtr: "The UTR hash is missing.",
+  NotArbiter: "Only the PulseCheckout arbiter can settle disputes.",
+  NothingOwed: "Nothing to claim for this coin.",
 };
 
 type ErrorLike = { name?: unknown; code?: unknown; data?: unknown; cause?: unknown; shortMessage?: unknown; message?: unknown };

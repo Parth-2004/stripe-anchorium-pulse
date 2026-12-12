@@ -9,7 +9,7 @@ import { PayCode } from "@/components/pay-code";
 import { useToast } from "@/components/toast";
 import { Button, Card, CopyButton, Field, inputClass, Pill, Segmented, Skeleton } from "@/components/ui";
 import { FIAT_META, FIATS, parseFiatMinor, type Fiat } from "@/lib/fiat";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, shortAddress } from "@/lib/format";
 import { useSession } from "@/lib/session-client";
 import { apiJson, linkUrl, savedGuestOrders } from "@/lib/shop-client";
 import { LINK_EXPIRY_HOURS, LINK_NOTE_MAX, type CardPaymentView, type LinkView, type OrderView } from "@/lib/shop-shared";
@@ -144,6 +144,43 @@ function CardPaymentRow({ p, link }: { p: CardPaymentView & { link_id: string };
   );
 }
 
+/** A paid Instant Pay card payment (dashboard → Instant Pay → Card): flow instant_pay in Stripe's metadata. */
+type InstantCardView = {
+  session_id: string;
+  recipient: string;
+  recipient_label: string | null;
+  amount_minor: number;
+  currency: string;
+  memo: string;
+  presentment_minor: number | null;
+  presentment_currency: string | null;
+  payer_country: string | null;
+  updated_at: number;
+  flow: "instant_pay";
+  direction: "sent" | "received";
+};
+
+function InstantCardRow({ p }: { p: InstantCardView }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/[0.06] py-3 first:border-t-0 first:pt-0" data-testid="instant-card-row" data-session={p.session_id}>
+      <span className="tabular text-sm font-semibold text-mist-50">{fiatText(p.currency as LinkView["fiat"], String(p.amount_minor))}</span>
+      {p.presentment_currency && p.presentment_currency !== p.currency && p.presentment_minor ? (
+        <span className="text-xs text-mist-400">
+          paid as {(p.presentment_minor / 100).toFixed(2)} {p.presentment_currency}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1 truncate text-sm text-mist-400" title={p.recipient}>
+        {p.direction === "sent" ? "To" : "Received on"} {p.recipient_label ?? shortAddress(p.recipient)}
+        {p.memo ? ` · ${p.memo}` : ""}
+      </span>
+      {p.payer_country ? <Pill tone="sky">{p.payer_country}</Pill> : null}
+      <Pill tone="neutral">Instant Pay · {p.direction}</Pill>
+      <Pill tone="pulse">Card · paid</Pill>
+      <span className="text-xs text-mist-500">{formatDateTime(p.updated_at / 1000)}</span>
+    </li>
+  );
+}
+
 function OrderRow({ o, href }: { o: OrderView; href: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/[0.06] py-3 first:border-t-0 first:pt-0">
@@ -171,6 +208,13 @@ export function OrdersPage() {
     queryKey: ["links-mine"],
     enabled: signedIn,
     queryFn: () => apiJson<{ links: LinkView[]; orders: OrderView[]; cardPayments?: (CardPaymentView & { link_id: string })[] }>("/api/links/mine"),
+    refetchInterval: 15_000,
+  });
+  // Separate request, so the link list above never depends on the Instant Pay table.
+  const instantCards = useQuery({
+    queryKey: ["instant-card-payments"],
+    enabled: signedIn,
+    queryFn: () => apiJson<{ payments: InstantCardView[] }>("/api/instant-pay/card-payments").then((r) => r.payments),
     refetchInterval: 15_000,
   });
   const [placed, setPlaced] = useState<{ id: string; key: string }[]>([]);
@@ -234,14 +278,17 @@ export function OrdersPage() {
         <Card className="space-y-3">
           <h2 className="text-base font-semibold text-mist-50">Card payments</h2>
           <p className="text-sm text-mist-400">Paid through Stripe Checkout, confirmed by Stripe&apos;s signed webhook. We keep only the amount and the payer&apos;s country.</p>
-          {mine.data?.cardPayments?.length ? (
+          {mine.data?.cardPayments?.length || instantCards.data?.length ? (
             <ul>
-              {mine.data.cardPayments.map((p) => (
+              {instantCards.data?.map((p) => <InstantCardRow key={p.session_id} p={p} />)}
+              {mine.data?.cardPayments?.map((p) => (
                 <CardPaymentRow key={p.session_id} p={p} link={mine.data?.links.find((l) => l.id === p.link_id)} />
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-mist-500">No card payments yet. Open one of your links and pay it with a test card to see one here.</p>
+            <p className="text-sm text-mist-500">
+              No card payments yet. Pay a wallet by card from Instant Pay on the dashboard, or open one of your links and pay it with a test card, to see one here.
+            </p>
           )}
         </Card>
         <Card className="space-y-3">

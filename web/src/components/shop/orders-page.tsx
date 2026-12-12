@@ -13,6 +13,7 @@ import { formatDateTime, shortAddress } from "@/lib/format";
 import { useSession } from "@/lib/session-client";
 import { apiJson, linkUrl, savedGuestOrders } from "@/lib/shop-client";
 import { LINK_EXPIRY_HOURS, LINK_NOTE_MAX, type CardPaymentView, type LinkView, type OrderView } from "@/lib/shop-shared";
+import { StreetOrdersCard } from "../street/street-orders-card";
 import { fiatText, inrText, StatusPill, WalletSignInCard } from "./common";
 
 const EXPIRY_LABEL: Record<number, string> = { 0: "Never", 24: "1 day", 72: "3 days", 168: "1 week", 720: "30 days" };
@@ -304,6 +305,7 @@ export function OrdersPage() {
             <p className="text-sm text-mist-500">No guest orders yet.</p>
           )}
         </Card>
+        <StreetOrdersCard wallet={user?.provider === "wallet"} />
         {guestPlaced}
       </div>
       <div className="min-w-0">

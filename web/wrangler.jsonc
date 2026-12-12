@@ -14,7 +14,7 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
     // Only these paths run the Worker. Everything else is a static file.
-    "run_worker_first": ["/api/*", "/pay/*", "/split/*", "/escrow/*", "/order/*", "/l/*"]
+    "run_worker_first": ["/api/*", "/pay/*", "/split/*", "/escrow/*", "/order/*", "/l/*", "/vendor-confirm/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "stripe-anchorium-pulse", "database_id": "c998c6f5-c58c-418f-8f75-34e20612d1e9", "migrations_dir": "migrations" }
@@ -25,7 +25,8 @@
     { "name": "RL_WRITE", "namespace_id": "2002", "simple": { "limit": 20, "period": 60 } },
     { "name": "RL_STRICT", "namespace_id": "2003", "simple": { "limit": 5, "period": 60 } }
   ],
-  // The event indexer: a few getLogs ranges per minute (lib/indexer.server.ts). Does nothing until the hub is set.
+  // Every minute: the event indexer (a few getLogs ranges; nothing until the hub is set) and Street Checkout upkeep
+  // (purge UPI IDs / UTRs 30 days after an order ends, expire drafts, catch orders up, retry Stripe ledger sync).
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   // Mainnet-only branches fold at build time, exactly like the Next.js build.
@@ -46,6 +47,9 @@
     "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
     // Guest Checkout: the most a guest order can be, in INR (a sponsor fronts this much).
     "NEXT_PUBLIC_GUEST_ORDER_CAP_INR": "2000",
+    // Lane 1 Street Checkout: the PulseCheckout contract (docs/CHECKOUT_CONTRACT.md). Empty = the pages work for QR
+    // parsing and quotes, and the lock / accept buttons say "Needs the PulseCheckout contract".
+    "PULSE_CHECKOUT_ADDRESS": "",
     // Reported by /api/health as "env".
     "APP_ENV": "production"
   }

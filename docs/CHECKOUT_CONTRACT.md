@@ -55,7 +55,7 @@ Time windows. "At the deadline" means `block.timestamp == deadline`, and each bo
 | `cancelOrder(id)` | buyer | OPEN | Full refund. Order is **CANCELLED**. |
 | `expireOrder(id)` | anyone | OPEN and past `acceptBy` | Full refund to the buyer. Order is **CANCELLED**. |
 | `accept(id)` payable | registered helper holding an Agent ID | not paused, OPEN, at or before `acceptBy`, not the buyer, hasn't lapsed this order before | Locks the bond in the order's coin. `payBy = now + payWindow`. Order is **ACCEPTED**. |
-| `markPaid(id, utrHash)` | that helper | ACCEPTED, at or before `payBy`, `utrHash ≠ 0` | Stores `utrHash = keccak256(abi.encode(id, utrDigits))`. `confirmBy = now + confirmWindow`. Order is **PAID**. |
+| `markPaid(id, utrHash)` | that helper | ACCEPTED, at or before `payBy`, `utrHash ≠ 0` | Stores `utrHash`. The contract treats it as an opaque commitment; the Pulse app sends the salted `keccak256(abi.encode(id, utrDigits, orderSalt))` so a 12-digit UTR can't be brute-forced from the hash ([STREET_CHECKOUT.md](STREET_CHECKOUT.md)). `confirmBy = now + confirmWindow`. Order is **PAID**. |
 | `lapse(id)` | anyone | ACCEPTED, past `payBy` | `lapsePenaltyBps` of the bond goes to the buyer and the rest back to the helper. The helper may not accept this order again. Order goes back to **OPEN** if `acceptBy` hasn't passed; otherwise the buyer is refunded and it is **CANCELLED**. |
 | `confirm(id)` | buyer | PAID | Helper receives `amount + fee + bond`. `completedCount + 1`. Order is **COMPLETED**. |
 | `finalize(id)` | anyone | PAID, past `confirmBy` | Same payout as `confirm`. |

@@ -93,6 +93,7 @@ flowchart LR
 | **Card payments on payment links.** One Checkout Session per payment with inline `price_data` (no catalog products needed), required billing address, an "Export of services" description for the India-based account, and Adaptive Pricing so the payer sees their local currency. | Checkout, webhooks | `web/src/lib/stripe-core.ts`, `web/src/lib/stripe.server.ts`, `web/worker/routes/stripe.ts` |
 | **Instant Pay by card.** A Card tile beside BNB and USDT on the dashboard's Instant Pay. The same recipient checks as the crypto rail, server-side currency and minor-unit validation, one Checkout Session per attempt (idempotency key per attempt), metadata `flow: instant_pay` with the recipient and payer wallets and the memo. The webhook marks it paid; the dashboard shows "Waiting for Stripe to confirm…" until then. | Checkout, webhooks | `web/src/lib/instant-card-core.ts`, `web/src/lib/instant-card.server.ts`, `web/worker/routes/instant-card.ts` |
 | **Crypto Instant Pay in the same ledger.** A mined BNB/USDT Instant Pay is verified on-chain and reported to Stripe as a guaranteed off-Stripe payment, with the tx hash as reference and idempotency key. Every number comes from the chain, not the browser. | Payment Records | `web/src/lib/instant-crypto-record.server.ts` |
+| **Street Checkout (crypto → UPI) in the same ledger.** A traveler pays a shop's UPI QR with BNB or USDT through a bonded Agent ID helper (PulseCheckout). Each settled order is reported once as a guaranteed INR payment record; no UPI ID or UTR leaves Pulse. | Payment Records | `web/src/lib/street-checkout-core.ts`, [docs/STREET_CHECKOUT.md](docs/STREET_CHECKOUT.md) |
 | **Webhook as the source of truth.** `Stripe-Signature` is verified (HMAC-SHA256, 5-minute tolerance, constant-time compare). `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed` and `expired` are applied idempotently: a replay can't count twice and a late failure can't undo a payment. `invoice.paid` updates seller invoices. | Webhooks | `web/worker/routes/stripe.ts` |
 | **Invoices to clients abroad, payable by card or crypto.** A Stripe Invoice with a "Pay in crypto" custom field that links a Pulse payment link. A verified on-chain payment calls `/v1/invoices/:id/pay` with `paid_out_of_band`. | Invoicing, hosted invoice page, custom fields, out-of-band payments | `web/src/lib/billing-seller.server.ts` |
 | **Quotes.** A finalized quote with a PDF. When the client accepts, Stripe turns it into an invoice, which Pulse sends with a crypto link. | Quotes, quote PDF | same |
@@ -115,6 +116,7 @@ but the contract is not deployed yet, so the app shows "Needs the AgentPayHub co
 | Pulse Pro, clients, invoices, quotes, retainers (Stripe Billing) | ✅ Works now |
 | Billing Lab (Stripe test clocks) | ✅ Works now |
 | Instant Pay to a `0x` address (BNB, USDT or card via Stripe Checkout), payment PIN, AI agent CLI, activity feed | ✅ Works now |
+| Street Pay: pay any UPI QR with BNB or USDT through a bonded Agent ID helper; Helper Desk; shop confirmation link | ⏳ Needs PulseCheckout (QR scanning and live quotes work now) |
 | Smart Escrow and the soulbound trust score | ⏳ Needs AgentPayHub |
 | Split Bill | ⏳ Needs AgentPayHub |
 | Guest checkout ("No wallet") and the Sponsor Desk | ⏳ Needs AgentPayHub |
@@ -130,10 +132,10 @@ Orders are capped at ₹2,000.
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16 (static export), React 19, TypeScript 5.9, Tailwind CSS 4, TanStack Query 5, lucide-react, qrcode-generator |
+| Frontend | Next.js 16 (static export), React 19, TypeScript 5.9, Tailwind CSS 4, TanStack Query 5, lucide-react, qrcode-generator, jsQR (camera QR fallback) |
 | Wallets and chain | wagmi 3, viem 2, Sign-In with Ethereum |
 | API | Hono 4 on a Cloudflare Worker, zod validation, HMAC session cookies, Google and GitHub OAuth, Workers rate limiting |
-| Data | Cloudflare D1 (SQLite) with SQL migrations; a Cron Trigger indexes contract events every minute |
+| Data | Cloudflare D1 (SQLite) with SQL migrations; a Cron Trigger indexes contract events and runs Street Checkout upkeep (PII purge, Stripe retries) every minute |
 | Hosting | Cloudflare Workers Free, with pages served by Workers Static Assets (0 Worker CPU per page view) |
 | Payments (fiat) | Stripe Checkout, webhooks, Invoicing, Quotes, Subscription Schedules, Billing Meters, credit grants, customer portal, test clocks, all in test mode |
 | Payments (crypto) | BNB and USDT (BEP-20) on BNB Smart Chain; Chainlink BNB/USD feed for receipt labels |

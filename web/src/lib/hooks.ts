@@ -104,6 +104,28 @@ export function useSelfAccount() {
   });
 }
 
+/**
+ * Your Agent ID straight from the Agent ID contract (holder + handle), no AgentPayHub needed.
+ * The Profile page shows this while the hub isn't deployed, so the card never waits on a query that can't run.
+ */
+export function useAgentIdentity() {
+  const { cfg, publicClient } = useApp();
+  const { address } = useConnection();
+  return useQuery({
+    queryKey: ["agent-id", "self", cfg.agentId, address],
+    enabled: !!cfg.agentId && !!address,
+    retry: 1,
+    queryFn: async () => {
+      const me = address as Address;
+      const [balance, handle] = await Promise.all([
+        publicClient.readContract({ address: cfg.agentId as Address, abi: agentIdAbi, functionName: "balanceOf", args: [me] }).catch(() => null),
+        readHandle(publicClient, cfg, me),
+      ]);
+      return { holder: balance === null ? null : balance > 0n, handle };
+    },
+  });
+}
+
 export type PublicProfileView = {
   address: Address;
   active: boolean;

@@ -1,13 +1,13 @@
 "use client";
 
 import { PayCode } from "./pay-code";
-import { ExternalLink, Fingerprint, FlaskConical, KeyRound, Power, PowerOff, Share2, UserRound } from "lucide-react";
+import { Clock, ExternalLink, Fingerprint, FlaskConical, KeyRound, Power, PowerOff, RefreshCw, Share2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { describeTxError } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
-import { txPhaseLabel, useMe, useSelfAccount, useTxRunner } from "@/lib/hooks";
+import { txPhaseLabel, useAgentIdentity, useMe, useSelfAccount, useTxRunner } from "@/lib/hooks";
 import { hubCalldata } from "@/lib/hub-calls";
 import {
   DEMO_PIN,
@@ -272,6 +272,110 @@ function LocalTestHelper() {
   );
 }
 
+/** Pay link + QR + share buttons. Used for an active hub profile, and for the plain wallet link while the hub isn't deployed. */
+function PayLinkCard({ payLink, target, handle, inviteLink, note }: { payLink: string; target: string; handle: string | null; inviteLink: string | null; note?: string }) {
+  return (
+    <Card>
+      <div className="flex items-center gap-2">
+        <Share2 className="size-5 text-pulse-300" aria-hidden />
+        <h2 className="text-base font-semibold text-mist-50">Your payment link</h2>
+      </div>
+      <p className="mt-1 text-sm text-mist-400">{note ?? "Anyone with an Agent ID can pay you in ₹, $ or € from this page."}</p>
+      <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+        <PayCode value={payLink} label={`Scan to pay ${handle ?? "me"}`} />
+        <div className="w-full min-w-0 flex-1 space-y-2">
+          <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
+          <p className="text-[13px] text-mist-400">Point a phone camera at the code, or send the link.</p>
+          {handle ? (
+            <p className="text-[13px] text-mist-400">
+              Invite friends with <span className="break-all font-mono text-mist-200">{inviteLink}</span>: we&apos;ll know they came from you.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-4">
+        <span data-share className="contents">
+          <CopyButton text={payLink} label="Copy link" size="md" variant="primary" />
+        </span>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(`Pay me by name on Anchorium Pulse: ${payLink}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
+        >
+          Share on WhatsApp
+        </a>
+        <Link
+          href={`/pay/${target}`}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
+        >
+          Open page <ExternalLink className="size-4" aria-hidden />
+        </Link>
+        <a
+          href={xIntentUrl(`Pay me on Anchorium Pulse: ${handle ?? "my Agent ID"} • Verified Agent ID`, payLink)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
+        >
+          Share on X
+        </a>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The top card while AgentPayHub isn't deployed (NEXT_PUBLIC_HUB_ADDRESS empty). The hub-backed profile query can't
+ * run without it, so instead of a skeleton that never resolves, show what the wallet and the Agent ID contract can.
+ */
+function HubPendingProfile({ address }: { address: `0x${string}` }) {
+  const id = useAgentIdentity();
+  const handle = id.data?.handle ? `${id.data.handle}.ai` : null;
+  return (
+    <Card>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-pulse-400/[0.14] text-2xl font-semibold text-pulse-200">
+            {(id.data?.handle ?? address.slice(2, 3)).slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-mist-50">{handle ?? shortAddress(address)}</h1>
+            <p className="truncate font-mono text-xs text-mist-400">{address}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {id.data?.holder ? <VerifiedAgentId /> : id.data?.holder === false ? <Pill>No Agent ID on this wallet</Pill> : null}
+              <Pill tone="amber">Profile goes live with AgentPayHub</Pill>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Trust score" value="—" hint="Soulbound · unique payers" />
+          <Stat label="Payments sent" value="—" />
+          <Stat label="Payments received" value="—" />
+          <Stat label="Escrows completed" value="—" />
+        </div>
+
+        <div className="rounded-xl border border-ember-300/25 bg-ink-950 p-4">
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-mist-50">
+            <Clock className="size-4 text-ember-200" aria-hidden /> On-chain profile opens with AgentPayHub
+          </p>
+          <p className="mt-1 text-sm text-mist-400">
+            Your trust score, handle lookups, activation and payment counts live in the AgentPayHub contract, which isn&apos;t deployed on BNB Smart
+            Chain yet. Until then, anyone can pay this wallet directly in BNB or USDT with the link below, and you can take card payments
+            through Stripe with a payment link from Orders.
+          </p>
+          <Link
+            href="/orders"
+            className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/[0.12] px-4 text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
+          >
+            Create a card payment link <ExternalLink className="size-4" aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export function ProfileView() {
   const session = useSession();
   const { cfg } = useApp();
@@ -303,6 +407,24 @@ export function ProfileView() {
     );
   }
 
+  if (!cfg.hub) {
+    const walletLink = `${origin}/pay/${me.address}`;
+    return (
+      <div className="space-y-6">
+        <HubPendingProfile address={me.address} />
+        <PayLinkCard
+          payLink={walletLink}
+          target={me.address}
+          handle={null}
+          inviteLink={null}
+          note="Works today: anyone can pay this wallet directly in BNB or USDT, priced in ₹, $ or €. No profile or contract needed."
+        />
+        <PaymentSecurityCard />
+        {(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? null : <LocalTestHelper />}
+      </div>
+    );
+  }
+
   const data = self.data;
   const handle = data?.handle ? `${data.handle}.ai` : null;
   const target = data?.handle ? `${data.handle}.ai` : me.address;
@@ -313,7 +435,15 @@ export function ProfileView() {
   return (
     <div className="space-y-6">
       <Card>
-        {self.isPending || !data ? (
+        {self.isError ? (
+          <div className="space-y-3 text-center">
+            <p className="text-sm font-semibold text-mist-50">Couldn&apos;t load your profile from the chain</p>
+            <p className="text-sm text-mist-400">The BNB Smart Chain RPC didn&apos;t answer. Your funds and history are safe on-chain.</p>
+            <Button variant="secondary" loading={self.isFetching} onClick={() => void self.refetch()}>
+              <RefreshCw className="size-4" aria-hidden /> Try again
+            </Button>
+          </div>
+        ) : self.isPending || !data ? (
           <div className="space-y-3">
             <Skeleton className="h-14" />
             <Skeleton className="h-24" />
@@ -375,54 +505,7 @@ export function ProfileView() {
         )}
       </Card>
 
-      {active ? (
-        <Card>
-          <div className="flex items-center gap-2">
-            <Share2 className="size-5 text-pulse-300" aria-hidden />
-            <h2 className="text-base font-semibold text-mist-50">Your payment link</h2>
-          </div>
-          <p className="mt-1 text-sm text-mist-400">Anyone with an Agent ID can pay you in ₹, $ or € from this page.</p>
-          <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-            <PayCode value={payLink} label={`Scan to pay ${handle ?? "me"}`} />
-            <div className="w-full min-w-0 flex-1 space-y-2">
-              <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
-              <p className="text-[13px] text-mist-400">Point a phone camera at the code, or send the link.</p>
-              {handle ? (
-                <p className="text-[13px] text-mist-400">
-                  Invite friends with <span className="break-all font-mono text-mist-200">{inviteLink}</span>: we&apos;ll know they came from you.
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-4">
-            <span data-share className="contents">
-              <CopyButton text={payLink} label="Copy link" size="md" variant="primary" />
-            </span>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(`Pay me by name on Anchorium Pulse: ${payLink}`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
-            >
-              Share on WhatsApp
-            </a>
-            <Link
-              href={`/pay/${target}`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
-            >
-              Open page <ExternalLink className="size-4" aria-hidden />
-            </Link>
-            <a
-              href={xIntentUrl(`Pay me on Anchorium Pulse: ${handle ?? "my Agent ID"} • Verified Agent ID`, payLink)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
-            >
-              Share on X
-            </a>
-          </div>
-        </Card>
-      ) : null}
+      {active ? <PayLinkCard payLink={payLink} target={target} handle={handle} inviteLink={inviteLink} /> : null}
 
       {active ? <UpiSettings walletSignIn={session.user?.provider === "wallet"} /> : null}
 
